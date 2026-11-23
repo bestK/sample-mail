@@ -223,6 +223,9 @@ async function ensureEmailSchema(env: Env): Promise<void> {
     if (emailSchemaReady) return;
     await addColumnIfMissing(env, 'ALTER TABLE Email ADD COLUMN forwarded_to VARCHAR(255)');
     await addColumnIfMissing(env, 'ALTER TABLE Email ADD COLUMN headers TEXT');
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_email_lower_to_created ON Email (lower("to"), createdAt DESC)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_email_lower_fwd_created ON Email (lower("forwarded_to"), createdAt DESC)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_email_created_at ON Email (createdAt DESC)').run();
     emailSchemaReady = true;
 }
 
@@ -256,6 +259,7 @@ async function ensureAddressSchema(env: Env): Promise<void> {
         )
     `).run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_address_name ON Address(name)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_address_lower_name ON Address(lower(name))').run();
     addressSchemaReady = true;
 }
 

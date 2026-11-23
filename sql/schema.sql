@@ -14,6 +14,10 @@ CREATE TABLE Email (
     createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX idx_email_lower_to_created ON Email (lower("to"), createdAt DESC);
+CREATE INDEX idx_email_lower_fwd_created ON Email (lower("forwarded_to"), createdAt DESC);
+CREATE INDEX idx_email_created_at ON Email (createdAt DESC);
+
 
 DROP TABLE IF EXISTS Attachment;
 
@@ -58,3 +62,4 @@ CREATE TABLE Address (
 
 
 CREATE INDEX idx_address_name ON Address(name);
+CREATE INDEX idx_address_lower_name ON Address(lower(name));
