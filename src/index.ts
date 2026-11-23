@@ -622,6 +622,12 @@ register('GET', '/admin/mails', async (request, env, ctx, params) => {
     const limit = parseLimit(url.searchParams.get('limit'), 20, 1, 100);
     const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
     const address = url.searchParams.get('address');
+    const timeZone = resolveEffectiveTimeZone(
+        url.searchParams.get('timezone'),
+        (request as any).cf?.timezone ?? null,
+        'Asia/Shanghai'
+    );
+    const formatter = createTimeZoneFormatter(timeZone);
 
     const { rows, count, success, meta } = await listCompatMails(env, { address, limit, offset });
     if (!success) {
@@ -629,7 +635,12 @@ register('GET', '/admin/mails', async (request, env, ctx, params) => {
         return jsonResponse({ success: false, error: 'Failed to list mails' }, { status: 500 });
     }
 
-    return jsonResponse({ results: rows, count });
+    const localizedRows = rows.map(row => ({
+        ...row,
+        createdAt: formatUtcTimestampForTimeZone(row.createdAt, formatter),
+        created_at: formatUtcTimestampForTimeZone(row.created_at, formatter),
+    }));
+    return jsonResponse({ results: localizedRows, count });
 });
 
 register('POST', '/admin/mails', async (request, env, ctx, params) => {
@@ -646,6 +657,12 @@ register('POST', '/admin/mails', async (request, env, ctx, params) => {
     const limit = parseLimit(String(body.limit || ''), 20, 1, 100);
     const offset = Math.max(0, Number.parseInt(String(body.offset || '0'), 10) || 0);
     const address = typeof body.address === 'string' ? body.address : null;
+    const timeZone = resolveEffectiveTimeZone(
+        typeof body.timezone === 'string' ? body.timezone : null,
+        (request as any).cf?.timezone ?? null,
+        'Asia/Shanghai'
+    );
+    const formatter = createTimeZoneFormatter(timeZone);
 
     const { rows, count, success, meta } = await listCompatMails(env, { address, limit, offset });
     if (!success) {
@@ -653,7 +670,12 @@ register('POST', '/admin/mails', async (request, env, ctx, params) => {
         return jsonResponse({ success: false, error: 'Failed to list mails' }, { status: 500 });
     }
 
-    return jsonResponse({ results: rows, count });
+    const localizedRows = rows.map(row => ({
+        ...row,
+        createdAt: formatUtcTimestampForTimeZone(row.createdAt, formatter),
+        created_at: formatUtcTimestampForTimeZone(row.created_at, formatter),
+    }));
+    return jsonResponse({ results: localizedRows, count });
 });
 
 register('GET', '/admin/mails/:id', async (request, env, ctx, params) => {
@@ -665,14 +687,30 @@ register('GET', '/admin/mails/:id', async (request, env, ctx, params) => {
         return jsonResponse({ success: false, error: 'Invalid mail id' }, { status: 400 });
     }
 
+    const url = new URL(request.url);
+    const timeZone = resolveEffectiveTimeZone(
+        url.searchParams.get('timezone'),
+        (request as any).cf?.timezone ?? null,
+        'Asia/Shanghai'
+    );
+    const formatter = createTimeZoneFormatter(timeZone);
+
     await ensureEmailSchema(env);
     const result = await env.DB
         .prepare('SELECT "id", "subject", "from", "to", "forwarded_to", headers, "html", "text", "createdAt" FROM Email WHERE id = ?')
         .bind(id)
         .run();
-    const row = Array.isArray(result.results) ? result.results[0] as Record<string, unknown> | undefined : undefined;
+    const rawRow = Array.isArray(result.results) ? result.results[0] as Record<string, unknown> | undefined : undefined;
 
-    return jsonResponse(row ? toCompatMailRow(row) : null);
+    let row = rawRow ? toCompatMailRow(rawRow) : null;
+    if (row) {
+        row = {
+            ...row,
+            createdAt: formatUtcTimestampForTimeZone(row.createdAt, formatter),
+            created_at: formatUtcTimestampForTimeZone(row.created_at, formatter),
+        };
+    }
+    return jsonResponse(row);
 });
 
 register('DELETE', '/admin/mails/:id', async (request, env, ctx, params) => {

@@ -16,12 +16,13 @@ export function normalizeTimeZone(raw) {
 /**
  * @param {string | null | undefined} requestedTimeZone
  * @param {string | null | undefined} cfTimeZone
+ * @param {string} [fallback='UTC']
  * @returns {string}
  */
-export function resolveEffectiveTimeZone(requestedTimeZone, cfTimeZone) {
+export function resolveEffectiveTimeZone(requestedTimeZone, cfTimeZone, fallback = 'UTC') {
   return normalizeTimeZone(requestedTimeZone)
     || normalizeTimeZone(cfTimeZone)
-    || 'UTC';
+    || fallback;
 }
 
 /**
